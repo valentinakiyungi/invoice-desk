@@ -1,4 +1,12 @@
-const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+import { csvLocal, deleteLocal, extractInBrowser, listLocal, saveLocal } from "./browser";
+
+// NEXT_PUBLIC_API_URL decides where invoices are read and stored:
+//   not set          -> the local backend at http://127.0.0.1:8000 (development)
+//   a URL            -> that backend (e.g. on Render)
+//   empty or "browser" -> no backend: everything runs in the visitor's browser
+const RAW_API = process.env.NEXT_PUBLIC_API_URL;
+export const BROWSER_MODE = RAW_API !== undefined && (RAW_API.trim() === "" || RAW_API.trim() === "browser");
+const BASE = (RAW_API?.trim() || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 export type LineItem = { desc: string; qty: number; unit: number };
 export type Invoice = {
@@ -37,6 +45,7 @@ async function call(url: string, init?: RequestInit): Promise<Response> {
 }
 
 export async function getHealth(): Promise<Health> {
+  if (BROWSER_MODE) return { ok: true, gemini: false, extractor: "browser" };
   return parse<Health>(await call(`${BASE}/health`));
 }
 
@@ -59,6 +68,7 @@ async function parse<T>(res: Response): Promise<T> {
 }
 
 export async function extractInvoice(file: File | null, text: string): Promise<Extracted> {
+  if (BROWSER_MODE) return extractInBrowser(file, text);
   const form = new FormData();
   if (file) form.append("file", file);
   if (text.trim()) form.append("text", text);
@@ -66,10 +76,12 @@ export async function extractInvoice(file: File | null, text: string): Promise<E
 }
 
 export async function listInvoices(): Promise<SavedInvoice[]> {
+  if (BROWSER_MODE) return listLocal();
   return parse<SavedInvoice[]>(await call(`${BASE}/invoices`, { headers: auth() }));
 }
 
 export async function saveInvoice(inv: Invoice): Promise<SavedInvoice> {
+  if (BROWSER_MODE) return saveLocal(inv);
   return parse<SavedInvoice>(
     await call(`${BASE}/invoices`, {
       method: "POST",
@@ -80,16 +92,25 @@ export async function saveInvoice(inv: Invoice): Promise<SavedInvoice> {
 }
 
 export async function deleteInvoice(id: number): Promise<void> {
+  if (BROWSER_MODE) return deleteLocal(id);
   await parse(await call(`${BASE}/invoices/${id}`, { method: "DELETE", headers: auth() }));
 }
 
 export async function downloadCsv(): Promise<void> {
-  const res = await call(`${BASE}/invoices/export.csv`, { headers: auth() });
-  if (!res.ok) throw new Error(`Export failed (${res.status})`);
-  const url = URL.createObjectURL(await res.blob());
+  let blob: Blob;
+  if (BROWSER_MODE) {
+    blob = new Blob([csvLocal()], { type: "text/csv" });
+  } else {
+    const res = await call(`${BASE}/invoices/export.csv`, { headers: auth() });
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    blob = await res.blob();
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = "invoices.csv";
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

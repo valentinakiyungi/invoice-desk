@@ -5,6 +5,8 @@
 ![Next.js](https://img.shields.io/badge/Next.js-TypeScript-000000?logo=nextdotjs&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
+**Live app:** [valentinakiyungi.github.io/invoice-desk](https://valentinakiyungi.github.io/invoice-desk/)
+
 
 Invoice Desk turns invoice documents into validated, structured data. Upload a PDF, photo, or text: Google Gemini extracts the fields against a strict schema (or a built-in parser does, when Gemini isn't available), automated checks catch inconsistencies, and a reviewer corrects anything uncertain before the invoice is saved.
 
@@ -30,6 +32,7 @@ Invoice Desk turns invoice documents into validated, structured data. Upload a P
 - **Automatic checks:** line items must sum to the document total, quantities must be positive, and every mismatch is flagged for review.
 - **Review interface:** the original document sits next to editable fields, and fields the model was unsure about are highlighted.
 - **Resilient model calls:** retries with backoff when the model is busy, falls back to other models, then to the built-in parser.
+- **Runs on GitHub Pages with no server:** the published site reads invoices in the visitor's browser (text, text files and PDFs) and saves them on their device. Nothing is uploaded.
 - **Clear status:** the app shows whether Gemini or the built-in parser is active, which engine read each invoice, and a "server waking up" message with a retry button when the backend is asleep.
 - **Saved invoices:** stored per visitor, with status (Accepted or Needs review), delete, and CSV export.
 - **Abuse protection:** upload size limits, an hourly extraction limit per IP, and per-visitor data separation.
@@ -64,7 +67,7 @@ flowchart LR
 | Fallback parser | Regular expressions and heuristics in `backend/rules.py`, PDF text via `pypdf` |
 | Frontend | Next.js, React, TypeScript, Tailwind CSS |
 | Tests | pytest, FastAPI TestClient |
-| Hosting | Vercel (frontend), Render (backend) |
+| Hosting | GitHub Pages or Vercel (frontend), Render (backend, optional) |
 
 ## Run locally
 
@@ -118,7 +121,9 @@ Open http://localhost:3000.
 
 | Variable | Purpose |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | Backend base URL, with no trailing slash |
+| `NEXT_PUBLIC_API_URL` | Backend base URL, with no trailing slash. Leave it **unset** for the local backend at `http://127.0.0.1:8000`; set it to an **empty value** (or `browser`) to run everything in the browser with no backend |
+| `NEXT_PUBLIC_BASE_PATH` | Sub-path the site is served from, e.g. `/invoice-desk` on GitHub Pages. Leave unset elsewhere |
+| `NEXT_PUBLIC_DATE_ORDER` | How the in-browser parser reads `03/04/2026`: `dmy` (default) or `mdy` |
 
 Never commit `.env` files. Model names change over time, so update `GEMINI_MODEL` if Google retires one.
 
@@ -204,6 +209,18 @@ A line with `"qty": 0` returns HTTP 422 with a message naming the field, before 
 
 ## Deployment
 
+### GitHub Pages (no server needed)
+
+The workflow in `.github/workflows/deploy-pages.yml` builds the web app as a static site and publishes it on every push to `main`.
+
+1. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+2. Push to `main`, or run the workflow from the **Actions** tab.
+3. The site appears at `https://<your-username>.github.io/invoice-desk/`.
+
+By default the published site runs entirely in the browser: the built-in parser reads pasted text, text files and PDFs with a text layer, and saved invoices stay in that browser. To connect it to a hosted backend instead (for Gemini, photos and scans), add a repository variable **`API_URL`** (Settings → Secrets and variables → Actions → Variables) with the backend address, add `https://<your-username>.github.io` to the backend's `ALLOWED_ORIGINS`, and re-run the workflow.
+
+### Render and Vercel
+
 - **Backend (Render):** the repository includes a `render.yaml` Blueprint. On Render choose **New → Blueprint**, pick this repository, and fill in `ALLOWED_ORIGINS` (your Vercel address) and, optionally, `GEMINI_API_KEY`. To set it up by hand instead: root directory `backend`, build command `pip install -r requirements.txt`, start command `uvicorn main:app --host 0.0.0.0 --port $PORT`, health check path `/health`.
 - **Frontend (Vercel):** root directory `frontend`. Set `NEXT_PUBLIC_API_URL` to the Render address and redeploy, because the value is applied at build time.
 - The backend also allows origins matching `invoice-desk*.vercel.app` so preview deployments work.
@@ -215,6 +232,7 @@ A line with `"qty": 0` returns HTTP 422 with a message naming the field, before 
 - **Shared quota.** All users share one free Gemini quota. When it runs out, text and PDF invoices are read by the built-in parser; photos and scans show a clear message.
 - **The built-in parser is simpler than Gemini.** It is good at typical layouts (bullet lists, aligned tables, `3 x Item @ 45.00`, European number formats) but can miss fields on unusual ones. Missing fields are highlighted for review.
 - **No accounts.** Visitors are identified by an anonymous ID stored in their browser. Clearing browser data loses access to saved invoices.
+- **In-browser mode keeps data per browser.** On GitHub Pages without a backend, invoices are stored in that browser only. Export to CSV to keep a copy.
 - **Privacy.** With a Gemini key, documents are sent to Google Gemini. The free tier may use submitted content to improve Google's products, so use sample data only, or set `EXTRACTOR=rules` to keep everything on your server.
 
 ## Roadmap
@@ -224,6 +242,7 @@ A line with `"qty": 0` returns HTTP 422 with a message naming the field, before 
 - [x] Review UI with side-by-side document view and uncertain-field highlighting
 - [x] SQLite storage, per-visitor separation, CSV export
 - [x] Built-in parser fallback when Gemini is unavailable
+- [x] Static deployment on GitHub Pages with in-browser parsing and storage
 - [x] Automated tests (16)
 - [x] Deployed on Vercel and Render
 - [ ] Persistent database (hosted Postgres)

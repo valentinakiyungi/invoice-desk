@@ -8,4 +8,4 @@ echo "NEXT_PUBLIC_API_URL=http://127.0.0.1:8000" > .env.local   # points the app
 npm run dev                  # http://localhost:3000
 ```
 
-`npm run build` creates the production build. It needs no network access: the app uses system fonts.
+`npm run build` creates a static site in `out/`. Set `NEXT_PUBLIC_API_URL=""` to build the no-server version that runs in the browser (this is what GitHub Pages uses).

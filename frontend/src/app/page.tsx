@@ -236,7 +236,7 @@ export default function Home() {
                 server === "up" ? (gemini ? "bg-emerald-600" : "bg-sky-600") : server === "down" ? "bg-red-600" : "animate-pulse bg-slate-400"
               }`}
             />
-            {server === "checking" ? "Connecting…" : server === "down" ? "Server offline" : gemini ? "Gemini AI + built-in parser" : "Built-in parser"}
+            {server === "checking" ? "Connecting…" : server === "down" ? "Server offline" : gemini ? "Gemini AI + built-in parser" : health?.extractor === "browser" ? "Private · on this device" : "Built-in parser"}
           </span>
           <ol className="flex items-center gap-5" aria-label="Progress">
             <Step n={1} label="Add" active={!cur} done={!!cur} />
@@ -255,7 +255,9 @@ export default function Home() {
           <p className="rounded-md bg-slate-100 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             {gemini
               ? "Demo: documents are sent to Google Gemini for reading. Please upload only sample or non-sensitive invoices."
-              : "Invoices are read by the built-in parser on the server. It handles pasted text, text files and PDFs that contain text; photos and scans need Gemini."}
+              : health?.extractor === "browser"
+                ? "Invoices are read in your browser and saved on this device. Nothing is uploaded. Works with pasted text, text files and PDFs that contain text."
+                : "Invoices are read by the built-in parser on the server. It handles pasted text, text files and PDFs that contain text; photos and scans need Gemini."}
           </p>
         )}
 
