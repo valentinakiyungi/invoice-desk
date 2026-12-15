@@ -1,106 +1,132 @@
+<div align="center">
+
+<img src="docs/logo.svg" width="84" height="84" alt="Invoice Desk logo">
+
 # Invoice Desk
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+**Turn invoices into clean, checked data, in seconds.**
+
+Upload or paste an invoice. Invoice Desk pulls out the vendor, number, date, line items and total, checks that the numbers add up, and lets you correct anything before you save it.
+
+[![Open the app](https://img.shields.io/badge/Open%20the%20app-valentinakiyungi.github.io%2Finvoice--desk-047857?style=for-the-badge)](https://valentinakiyungi.github.io/invoice-desk/)
+
+[![Deploy to GitHub Pages](https://github.com/valentinakiyungi/invoice-desk/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/valentinakiyungi/invoice-desk/actions/workflows/deploy-pages.yml)
 ![Next.js](https://img.shields.io/badge/Next.js-TypeScript-000000?logo=nextdotjs&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-**Live app:** [valentinakiyungi.github.io/invoice-desk](https://valentinakiyungi.github.io/invoice-desk/)
+<br>
 
+<img src="docs/screenshot-review.png" alt="Reviewing an extracted invoice: the document total is $2.50 higher than the line items" width="900">
 
-Invoice Desk turns invoice documents into validated, structured data. Upload a PDF, photo, or text: Google Gemini extracts the fields against a strict schema (or a built-in parser does, when Gemini isn't available), automated checks catch inconsistencies, and a reviewer corrects anything uncertain before the invoice is saved.
+</div>
 
-## Table of contents
+---
 
-- [Features](#features)
+## Contents
+
+- [Highlights](#highlights)
+- [Try it](#try-it)
 - [How it works](#how-it-works)
-- [Tech stack](#tech-stack)
+- [Two ways to run it](#two-ways-to-run-it)
 - [Run locally](#run-locally)
 - [Configuration](#configuration)
 - [API reference](#api-reference)
-- [Demonstrations](#demonstrations)
 - [Deployment](#deployment)
+- [Project structure](#project-structure)
+- [Testing](#testing)
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [License](#license)
 
-## Features
+## Highlights
 
-- **Multi-format extraction:** PDFs, images (photos, screenshots, scans), and plain text, read directly by Gemini.
-- **Works without Gemini:** a built-in parser reads pasted text, `.txt` files and PDFs with a text layer. It runs when no API key is set, when the quota runs out, or when every model fails, so the app never stops working.
-- **Schema-bound output:** the model fills a fixed schema, and a stricter Pydantic model re-validates the result.
-- **Automatic checks:** line items must sum to the document total, quantities must be positive, and every mismatch is flagged for review.
-- **Review interface:** the original document sits next to editable fields, and fields the model was unsure about are highlighted.
-- **Resilient model calls:** retries with backoff when the model is busy, falls back to other models, then to the built-in parser.
-- **Runs on GitHub Pages with no server:** the published site reads invoices in the visitor's browser (text, text files and PDFs) and saves them on their device. Nothing is uploaded.
-- **Clear status:** the app shows whether Gemini or the built-in parser is active, which engine read each invoice, and a "server waking up" message with a retry button when the backend is asleep.
-- **Saved invoices:** stored per visitor, with status (Accepted or Needs review), delete, and CSV export.
-- **Abuse protection:** upload size limits, an hourly extraction limit per IP, and per-visitor data separation.
+| | |
+|---|---|
+| **Reads real invoices** | Bullet lists, aligned tables, `3 x Item @ 45.00`, dotted leaders, European numbers (`2.400,00`), currency symbols and codes (USD, EUR, GBP, UGX, KES and more), and many date formats. |
+| **Checks the math** | Line items must add up to the document's total. Quantities must be positive. Tax lines are recognised. Anything that doesn't add up is flagged with the exact difference. |
+| **Human review** | The original document sits next to editable fields. Fields that couldn't be read with confidence are outlined in amber, and the totals check updates as you type. |
+| **Private by default** | The published app runs entirely in your browser: invoices are read and saved on your device and never uploaded. |
+| **AI when you want it** | Connect the optional backend with a Google Gemini key to read photos, scans and unusual layouts. If Gemini is busy or out of quota, the built-in parser takes over. |
+| **Saved and exportable** | Every invoice is saved as **Accepted** or **Needs review**, and the list exports to CSV with one row per line item. |
+
+<div align="center">
+<img src="docs/screenshot-saved.png" alt="Saved invoices with Accepted and Needs review status and CSV export" width="900">
+</div>
+
+## Try it
+
+1. Open **[valentinakiyungi.github.io/invoice-desk](https://valentinakiyungi.github.io/invoice-desk/)**.
+2. Click **Try the sample invoice**, then **Extract invoice**.
+3. The sample's total is deliberately $2.50 higher than its line items, so you'll see an amber **Needs review** message. Fix the total or save it for review.
+4. Upload your own invoice as pasted text, a `.txt` file or a PDF that contains text.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[Upload file or paste text] --> B[Next.js review UI]
-    B -->|POST /extract| C[FastAPI]
-    C --> D[Gemini<br/>schema-bound JSON<br/>retries and fallbacks]
-    C -.->|no key, quota used up,<br/>or models failing| P[Built-in parser<br/>text and PDF text]
-    D --> E{Pydantic validation<br/>and totals check}
-    P --> E
-    E --> B
-    B -->|POST /invoices| F[(SQLite)]
-    F --> G[Saved list and CSV export]
+    A[Upload a file<br/>or paste text] --> B[Review screen]
+    B --> C{Backend<br/>connected?}
+    C -->|No: GitHub Pages| D[Built-in parser<br/>in the browser]
+    C -->|Yes| E[FastAPI backend]
+    E --> F[Gemini<br/>schema-bound JSON]
+    E -.->|no key, quota used up<br/>or models failing| G[Built-in parser<br/>on the server]
+    D --> H{Totals check}
+    F --> H
+    G --> H
+    H --> B
+    B -->|Save| I[(Browser storage<br/>or SQLite)]
+    I --> J[Saved list<br/>and CSV export]
 ```
 
-1. The browser sends the file to `/extract` along with an anonymous visitor ID.
-2. The backend sends the document and a strict prompt to Gemini and requests JSON matching a schema. If Gemini isn't configured or fails, the built-in parser reads the text instead and lists anything it could not find as uncertain.
-3. The response is validated again by the stricter `Invoice` model. Unparseable answers are retried.
-4. The UI shows the extracted fields next to the original. The reviewer corrects them, and the totals check updates live.
-5. Saving stores the invoice with its status. Invoices whose totals do not match are saved as "Needs review".
+1. **Extract.** The document is read either by the built-in parser or, with the backend, by Gemini against a strict schema.
+2. **Validate.** The result is checked: required fields, positive quantities, and `sum(qty × unit) = total` within 0.01.
+3. **Review.** You correct anything uncertain. The totals check updates live.
+4. **Save.** Invoices whose totals match are saved as **Accepted**, the rest as **Needs review**.
 
-## Tech stack
+## Two ways to run it
 
-| Layer | Technology |
-|---|---|
-| Backend | Python, FastAPI, Pydantic, SQLite |
-| LLM | Google Gemini via the `google-genai` SDK (optional) |
-| Fallback parser | Regular expressions and heuristics in `backend/rules.py`, PDF text via `pypdf` |
-| Frontend | Next.js, React, TypeScript, Tailwind CSS |
-| Tests | pytest, FastAPI TestClient |
-| Hosting | GitHub Pages or Vercel (frontend), Render (backend, optional) |
+| | **Browser only** (GitHub Pages) | **With the backend** (Render or your computer) |
+|---|:---:|:---:|
+| Pasted text and `.txt` files | ✅ | ✅ |
+| PDFs that contain text | ✅ | ✅ |
+| Photos, screenshots and scanned PDFs | — | ✅ with a Gemini key |
+| AI extraction for unusual layouts | — | ✅ with a Gemini key |
+| Where invoices are saved | This browser | SQLite database on the server |
+| Anything uploaded? | No | To your server, and to Google if Gemini is on |
+| Cost | Free | Free tiers available |
+
+The web app decides at build time: if `NEXT_PUBLIC_API_URL` is empty it runs in the browser; if it holds a backend address it uses that backend.
 
 ## Run locally
 
-**Requirements:** Python 3.11+ and Node.js 20+. A free Gemini API key from [Google AI Studio](https://aistudio.google.com) is optional: it adds photos, scans and messy layouts. Without one, the built-in parser handles text and PDFs.
+**Requirements:** Node.js 20+ and, for the backend, Python 3.11+. A free Gemini API key from [Google AI Studio](https://aistudio.google.com) is optional.
 
-**Backend**
+**Web app only (no backend)**
 
 ```bash
 git clone https://github.com/valentinakiyungi/invoice-desk.git
-cd invoice-desk/backend
-
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-cp .env.example .env               # optional: add your GEMINI_API_KEY
-
-python -m pytest -v                # run the tests
-python -m uvicorn main:app --reload
-```
-
-The API runs at http://127.0.0.1:8000, with interactive docs at `/docs`.
-
-**Frontend** (in a second terminal)
-
-```bash
 cd invoice-desk/frontend
 npm install
-echo "NEXT_PUBLIC_API_URL=http://127.0.0.1:8000" > .env.local
+echo 'NEXT_PUBLIC_API_URL=' > .env.local
 npm run dev
 ```
 
 Open http://localhost:3000.
+
+**With the backend**
+
+```bash
+cd invoice-desk/backend
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env               # optional: add your GEMINI_API_KEY
+python -m uvicorn main:app --reload
+```
+
+The API runs at http://127.0.0.1:8000, with interactive docs at `/docs`. In a second terminal, start the web app without the `.env.local` line above (or delete that file) and it connects to the local backend.
 
 ## Configuration
 
@@ -112,24 +138,24 @@ Open http://localhost:3000.
 | `EXTRACTOR` | `auto` (Gemini, then parser), `gemini` (Gemini only) or `rules` (parser only, nothing sent to Google) | `auto` |
 | `GEMINI_MODEL` | Primary model | `gemini-3.8-flash` |
 | `GEMINI_FALLBACKS` | Comma-separated backup models | `gemini-3.5-flash,gemini-3.1-flash-lite` |
-| `ALLOWED_ORIGINS` | Comma-separated allowed frontend origins | `http://localhost:3000,http://127.0.0.1:3000` |
+| `ALLOWED_ORIGINS` | Comma-separated web addresses allowed to call the API, e.g. `https://valentinakiyungi.github.io` | `http://localhost:3000,http://127.0.0.1:3000` |
 | `EXTRACT_PER_HOUR` | Extractions allowed per IP per hour | `10` |
 | `DB_PATH` | SQLite file location. Point it at a persistent disk in production | `backend/invoices.db` |
 | `DATE_ORDER` | How the parser reads ambiguous dates like `03/04/2026`: `dmy` or `mdy` | `dmy` |
 
-**Frontend**
+**Web app** (`frontend/.env.local` locally, repository variables on GitHub)
 
 | Variable | Purpose |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | Backend base URL, with no trailing slash. Leave it **unset** for the local backend at `http://127.0.0.1:8000`; set it to an **empty value** (or `browser`) to run everything in the browser with no backend |
-| `NEXT_PUBLIC_BASE_PATH` | Sub-path the site is served from, e.g. `/invoice-desk` on GitHub Pages. Leave unset elsewhere |
+| `NEXT_PUBLIC_API_URL` | Backend address, with no trailing slash. **Unset:** the local backend at `http://127.0.0.1:8000`. **Empty** (or `browser`): no backend, everything runs in the browser |
+| `NEXT_PUBLIC_BASE_PATH` | Sub-path the site is served from, e.g. `/invoice-desk` on GitHub Pages. Set automatically by the deploy workflow |
 | `NEXT_PUBLIC_DATE_ORDER` | How the in-browser parser reads `03/04/2026`: `dmy` (default) or `mdy` |
 
 Never commit `.env` files. Model names change over time, so update `GEMINI_MODEL` if Google retires one.
 
 ## API reference
 
-All `/invoices` and `/extract` requests require an `X-Client-Id` header (8 to 64 letters, digits, or dashes). The web app generates one per browser and uses it to keep each visitor's data separate.
+All `/invoices` and `/extract` requests need an `X-Client-Id` header (8 to 64 letters, digits or dashes). The web app generates one per browser and uses it to keep each visitor's data separate.
 
 | Method | Path | Description |
 |---|---|---|
@@ -143,7 +169,7 @@ All `/invoices` and `/extract` requests require an `X-Client-Id` header (8 to 64
 
 Limits: 8 MB per file, 50,000 characters of pasted text, 10 extractions per hour per IP.
 
-### Invoice schema
+**Invoice schema**
 
 | Field | Type | Rules |
 |---|---|---|
@@ -154,19 +180,13 @@ Limits: 8 MB per file, 50,000 characters of pasted text, 10 extractions per hour
 | `total` | number | required |
 | `currency` | string | defaults to `USD` |
 
-**Business rule:** `sum(qty * unit)` must equal `total` within 0.01.
-
-## Demonstrations
-
-### 1. Extract an invoice
+**Example**
 
 ```bash
 curl -X POST http://127.0.0.1:8000/extract \
   -H "X-Client-Id: demo-client-1234" \
   -F "file=@sample-invoice.txt"
 ```
-
-Example response (the values depend on the model):
 
 ```json
 {
@@ -180,78 +200,88 @@ Example response (the values depend on the model):
   ],
   "total": 150.0,
   "uncertain": [],
-  "engine": "gemini",
-  "notice": ""
+  "engine": "parser",
+  "notice": "Read by the built-in parser (Gemini is not configured)."
 }
 ```
 
-### 2. Catch a total that does not add up
-
-The lines above sum to 147.50, but the document says 150.00:
-
-```bash
-curl -X POST http://127.0.0.1:8000/validate \
-  -H "Content-Type: application/json" \
-  -d '{"vendor":"ACME","invoice_no":"A-1","date":"2026-09-28",
-       "lines":[{"desc":"Toner","qty":3,"unit":45},{"desc":"Delivery","qty":1,"unit":12.5}],
-       "total":150,"currency":"USD"}'
-```
-
-```json
-{"valid": true, "totals_match": false}
-```
-
-In the web app this shows as an amber "Needs review" banner stating how far off the total is.
-
-### 3. Malformed input is rejected
-
-A line with `"qty": 0` returns HTTP 422 with a message naming the field, before any business logic runs.
+The lines add up to 147.50 but the document says 150.00, so `POST /validate` returns `{"valid": true, "totals_match": false}` and the app shows **Needs review**.
 
 ## Deployment
 
-### GitHub Pages (no server needed)
+### Web app on GitHub Pages
 
 The workflow in `.github/workflows/deploy-pages.yml` builds the web app as a static site and publishes it on every push to `main`.
 
 1. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
-2. Push to `main`, or run the workflow from the **Actions** tab.
-3. The site appears at `https://<your-username>.github.io/invoice-desk/`.
+2. Push to `main`, or run **Deploy to GitHub Pages** from the **Actions** tab.
+3. The site is published at `https://<your-username>.github.io/invoice-desk/`.
 
-By default the published site runs entirely in the browser: the built-in parser reads pasted text, text files and PDFs with a text layer, and saved invoices stay in that browser. To connect it to a hosted backend instead (for Gemini, photos and scans), add a repository variable **`API_URL`** (Settings → Secrets and variables → Actions → Variables) with the backend address, add `https://<your-username>.github.io` to the backend's `ALLOWED_ORIGINS`, and re-run the workflow.
+To connect the published site to a hosted backend, add a repository variable **`API_URL`** with the backend address (Settings → Secrets and variables → Actions → Variables), add your Pages address to the backend's `ALLOWED_ORIGINS`, and re-run the workflow.
 
-### Render and Vercel
+### Backend on Render (optional)
 
-- **Backend (Render):** the repository includes a `render.yaml` Blueprint. On Render choose **New → Blueprint**, pick this repository, and fill in `ALLOWED_ORIGINS` (your Vercel address) and, optionally, `GEMINI_API_KEY`. To set it up by hand instead: root directory `backend`, build command `pip install -r requirements.txt`, start command `uvicorn main:app --host 0.0.0.0 --port $PORT`, health check path `/health`.
-- **Frontend (Vercel):** root directory `frontend`. Set `NEXT_PUBLIC_API_URL` to the Render address and redeploy, because the value is applied at build time.
-- The backend also allows origins matching `invoice-desk*.vercel.app` so preview deployments work.
+The repository includes a `render.yaml` Blueprint. On Render choose **New → Blueprint**, pick this repository, and fill in `ALLOWED_ORIGINS` (for example `https://valentinakiyungi.github.io`) and, optionally, `GEMINI_API_KEY`.
+
+To set it up by hand instead: root directory `backend`, build command `pip install -r requirements.txt`, start command `uvicorn main:app --host 0.0.0.0 --port $PORT`, health check path `/health`.
+
+## Project structure
+
+```
+invoice-desk/
+├── .github/workflows/
+│   └── deploy-pages.yml   # builds and publishes the web app to GitHub Pages
+├── backend/               # FastAPI service (optional)
+│   ├── main.py            # API routes, limits, CORS
+│   ├── extractor.py       # Gemini extraction with retries and model fallback
+│   ├── rules.py           # built-in parser used when Gemini is unavailable
+│   ├── schemas.py         # Pydantic invoice model and totals rule
+│   ├── db.py              # SQLite storage, separated per visitor
+│   └── test_api.py        # tests
+├── frontend/              # Next.js web app (static export)
+│   └── src/
+│       ├── app/           # page, layout, icons
+│       └── lib/
+│           ├── api.ts     # talks to the backend, or to the browser engine
+│           ├── browser.ts # in-browser extraction, PDF text and storage
+│           └── parser.ts  # built-in parser (TypeScript)
+├── docs/                  # logo and screenshots for this README
+├── render.yaml            # Render Blueprint for the backend
+└── sample-invoice.txt
+```
+
+## Testing
+
+```bash
+cd backend
+python -m pytest -v
+```
+
+16 tests cover validation, per-visitor separation, CSV export, the built-in parser (including European tables and tax lines), PDF and text uploads, rate limiting, and falling back from Gemini to the parser.
 
 ## Limitations
 
-- **Storage is temporary on free hosting.** SQLite lives on the server's disk, so saved invoices can disappear when the server restarts. On a paid Render plan, attach a persistent disk and set `DB_PATH` to a file on it (for example `/var/data/invoices.db`).
-- **Cold starts.** The free backend sleeps when idle, so the first request can take up to a minute.
-- **Shared quota.** All users share one free Gemini quota. When it runs out, text and PDF invoices are read by the built-in parser; photos and scans show a clear message.
-- **The built-in parser is simpler than Gemini.** It is good at typical layouts (bullet lists, aligned tables, `3 x Item @ 45.00`, European number formats) but can miss fields on unusual ones. Missing fields are highlighted for review.
-- **No accounts.** Visitors are identified by an anonymous ID stored in their browser. Clearing browser data loses access to saved invoices.
-- **In-browser mode keeps data per browser.** On GitHub Pages without a backend, invoices are stored in that browser only. Export to CSV to keep a copy.
-- **Privacy.** With a Gemini key, documents are sent to Google Gemini. The free tier may use submitted content to improve Google's products, so use sample data only, or set `EXTRACTOR=rules` to keep everything on your server.
+- **Browser-only mode keeps data per browser.** On GitHub Pages, invoices are stored in that browser only. Export to CSV to keep a copy or move to another device.
+- **Photos and scans need Gemini.** Without the backend and a Gemini key, only text and PDFs with a text layer can be read.
+- **The built-in parser is simpler than an AI model.** It handles typical layouts well but can miss fields on unusual ones. Missing fields are highlighted for review.
+- **Free hosting is temporary.** On Render's free plan the SQLite file can be lost on restart, and the first request after a quiet period can take up to a minute. Use a persistent disk and `DB_PATH` for permanent storage.
+- **Privacy with Gemini.** With a Gemini key, documents are sent to Google. The free tier may use submitted content to improve Google's products, so use sample data only, or set `EXTRACTOR=rules`.
 
 ## Roadmap
 
 - [x] FastAPI service, Pydantic schema, totals validation
-- [x] Gemini extraction from images, PDFs, and text, with retries and model fallback
-- [x] Review UI with side-by-side document view and uncertain-field highlighting
-- [x] SQLite storage, per-visitor separation, CSV export
+- [x] Gemini extraction from images, PDFs and text, with retries and model fallback
 - [x] Built-in parser fallback when Gemini is unavailable
+- [x] Review screen with side-by-side document view and uncertain-field highlighting
+- [x] Saved invoices, per-visitor separation, CSV export
 - [x] Static deployment on GitHub Pages with in-browser parsing and storage
 - [x] Automated tests (16)
-- [x] Deployed on Vercel and Render
+- [ ] Edit saved invoices
 - [ ] Persistent database (hosted Postgres)
-- [ ] Evaluation set with ground-truth labels and field-level accuracy reporting
-- [ ] Tracing: latency, model used, retries, and cost per extraction
-- [ ] Retrieval over past vendors to normalize names
+- [ ] Evaluation set with ground-truth labels and field-level accuracy
+- [ ] In-browser OCR for photos without the backend
 - [ ] User accounts
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
-
+Released under the [MIT License](LICENSE).

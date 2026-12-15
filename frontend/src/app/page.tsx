@@ -40,6 +40,20 @@ function money(n: number, code: string) {
   }
 }
 
+function Logo() {
+  return (
+    <svg viewBox="0 0 64 64" className="h-11 w-11 shrink-0" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#047857" />
+      <path d="M19 12h19l9 9v27a3 3 0 0 1-3 3H19a3 3 0 0 1-3-3V15a3 3 0 0 1 3-3z" fill="#ffffff" />
+      <path d="M38 12v6a3 3 0 0 0 3 3h6" fill="#a7f3d0" />
+      <rect x="22" y="26" width="16" height="3.2" rx="1.6" fill="#047857" opacity=".35" />
+      <rect x="22" y="32.5" width="12" height="3.2" rx="1.6" fill="#047857" opacity=".35" />
+      <circle cx="44" cy="45" r="10.5" fill="#f59e0b" stroke="#047857" strokeWidth="3" />
+      <path d="M39.5 45.2l3.2 3.2 6.2-6.6" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Badge({ status }: { status: string }) {
   const ok = status === "Accepted";
   return (
@@ -216,11 +230,14 @@ export default function Home() {
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-3">
+            <Logo />
+            <div>
             <h1 className="text-2xl font-bold tracking-tight">Invoice Desk</h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Upload an invoice, check what was extracted, and make sure the totals add up.
             </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-4">
           <span

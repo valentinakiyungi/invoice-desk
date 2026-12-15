@@ -14,7 +14,7 @@ services:
       # Optional. Without it, the built-in parser reads text and PDF invoices.
       - key: GEMINI_API_KEY
         sync: false
-      # Your Vercel address, e.g. https://invoice-desk.vercel.app (comma-separate several)
+      # Where the web app is hosted, e.g. https://valentinakiyungi.github.io (comma-separate several)
       - key: ALLOWED_ORIGINS
         sync: false
       - key: EXTRACTOR
