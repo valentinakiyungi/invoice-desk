@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Extracted,
+  Health,
   SavedInvoice,
   deleteInvoice,
   downloadCsv,
   extractInvoice,
+  getHealth,
   listInvoices,
   saveInvoice,
 } from "@/lib/api";
@@ -78,23 +80,32 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewText, setPreviewText] = useState("");
+  const [health, setHealth] = useState<Health | null>(null);
+  const [server, setServer] = useState<"checking" | "up" | "down">("checking");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    listInvoices().then(setSaved).catch(() => {});
-  }, []);
+  async function connect() {
+    setServer("checking");
+    try {
+      setHealth(await getHealth());
+      setServer("up");
+      setSaved(await listInvoices());
+    } catch {
+      setServer("down");
+    }
+  }
 
   useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    connect();
+  }, []);
+
+  // A temporary URL for previewing the chosen file, released when it changes.
+  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   useEffect(() => {
     if (!toast) return;
@@ -124,7 +135,12 @@ export default function Home() {
 
   function pickFile(f: File | null) {
     setFile(f);
-    if (f) setText("");
+    setPreviewText("");
+    if (f) {
+      setText("");
+      const isText = f.type.startsWith("text/") || /\.(txt|csv|md)$/i.test(f.name);
+      if (isText) f.text().then(setPreviewText).catch(() => {});
+    }
   }
 
   function reset() {
@@ -146,7 +162,8 @@ export default function Home() {
     setBusy(true);
     try {
       setCur(await extractInvoice(useFile, useText));
-      setPreviewText(useText);
+      if (mode === "paste") setPreviewText(useText);
+      if (server !== "up") connect();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Extraction failed");
     } finally {
@@ -158,8 +175,10 @@ export default function Home() {
     if (!cur) return;
     setError(null);
     try {
-      const { uncertain, ...inv } = cur;
+      const { uncertain, engine, notice, ...inv } = cur;
       void uncertain;
+      void engine;
+      void notice;
       const row = await saveInvoice(inv);
       setSaved(await listInvoices());
       setToast(row.status === "Accepted" ? "Saved and accepted" : "Saved and marked for review");
@@ -171,10 +190,24 @@ export default function Home() {
 
   async function onDelete(r: SavedInvoice) {
     if (!window.confirm(`Delete invoice ${r.invoice_no || ""} from ${r.vendor || "this vendor"}?`)) return;
-    await deleteInvoice(r.id);
-    setSaved(await listInvoices());
-    setToast("Invoice deleted");
+    try {
+      await deleteInvoice(r.id);
+      setSaved(await listInvoices());
+      setToast("Invoice deleted");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Delete failed");
+    }
   }
+
+  async function onExport() {
+    try {
+      await downloadCsv();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Export failed");
+    }
+  }
+
+  const gemini = !!health?.gemini;
 
   const isImage = !!file && file.type.startsWith("image/");
   const isPdf = !!file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name));
@@ -189,12 +222,42 @@ export default function Home() {
               Upload an invoice, check what was extracted, and make sure the totals add up.
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-4">
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
+              server === "down"
+                ? "border-red-300 text-red-700 dark:border-red-800 dark:text-red-300"
+                : "border-slate-300 text-slate-600 dark:border-slate-600 dark:text-slate-300"
+            }`}
+            title={health ? `Extractor mode: ${health.extractor}` : undefined}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                server === "up" ? (gemini ? "bg-emerald-600" : "bg-sky-600") : server === "down" ? "bg-red-600" : "animate-pulse bg-slate-400"
+              }`}
+            />
+            {server === "checking" ? "Connecting…" : server === "down" ? "Server offline" : gemini ? "Gemini AI + built-in parser" : "Built-in parser"}
+          </span>
           <ol className="flex items-center gap-5" aria-label="Progress">
             <Step n={1} label="Add" active={!cur} done={!!cur} />
             <Step n={2} label="Review" active={!!cur} done={false} />
             <Step n={3} label="Save" active={false} done={false} />
           </ol>
-        </header><p className="rounded-md bg-slate-100 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">Demo: documents are sent to Google Gemini for reading. Please upload only sample or non-sensitive invoices.</p>
+          </div>
+        </header>
+        {server === "down" && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <span>The server isn&apos;t answering yet. If it was idle it may be waking up, which can take up to a minute.</span>
+            <button onClick={connect} className={btnGhost}>Try again</button>
+          </div>
+        )}
+        {server === "up" && (
+          <p className="rounded-md bg-slate-100 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            {gemini
+              ? "Demo: documents are sent to Google Gemini for reading. Please upload only sample or non-sensitive invoices."
+              : "Invoices are read by the built-in parser on the server. It handles pasted text, text files and PDFs that contain text; photos and scans need Gemini."}
+          </p>
+        )}
 
         {error && (
           <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200">
@@ -235,7 +298,7 @@ export default function Home() {
                   ref={fileRef}
                   type="file"
                   className="hidden"
-                  accept="image/*,application/pdf,text/plain"
+                  accept="image/*,application/pdf,.pdf,text/plain,.txt,.csv,.md"
                   onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
                 />
                 {file ? (
@@ -247,7 +310,7 @@ export default function Home() {
                 ) : (
                   <>
                     <p className="font-medium">Drop an invoice here</p>
-                    <p className="text-xs text-slate-500">PDF, photo, screenshot or text file</p>
+                    <p className="text-xs text-slate-500">{gemini || server !== "up" ? "PDF, photo, screenshot or text file" : "PDF with text, or a .txt file"}</p>
                     <button onClick={() => fileRef.current?.click()} className={btnGhost}>Choose file</button>
                   </>
                 )}
@@ -266,7 +329,7 @@ export default function Home() {
                 {busy && (
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />
                 )}
-                {busy ? "Reading document..." : "Extract with Gemini"}
+                {busy ? "Reading document..." : gemini ? "Extract with Gemini" : "Extract invoice"}
               </button>
               <button
                 onClick={() => { setMode("paste"); setText(SAMPLE); setFile(null); }}
@@ -274,7 +337,7 @@ export default function Home() {
               >
                 Try the sample invoice
               </button>
-              {busy && <span className="text-sm text-slate-500">This can take up to 20 seconds when the model is busy.</span>}
+              {busy && gemini && <span className="text-sm text-slate-500">This can take up to 20 seconds when the model is busy.</span>}
             </div>
           </section>
         )}
@@ -302,9 +365,12 @@ export default function Home() {
                 <h2 id="rev-h" className="text-lg font-semibold">Review and correct</h2>
                 <button onClick={reset} className="text-sm underline">Start over</button>
               </div>
+              {cur.notice && (
+                <p className="rounded-md bg-sky-50 p-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{cur.notice}</p>
+              )}
               {cur.uncertain.length > 0 && (
                 <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                  Fields outlined in amber are ones Gemini was unsure about. Please check them against the document.
+                  Fields outlined in amber are ones the {cur.engine === "parser" ? "parser could not find" : "model was unsure about"}. Please check them against the document.
                 </p>
               )}
 
@@ -398,7 +464,7 @@ export default function Home() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 id="saved-h" className="text-lg font-semibold">Saved invoices</h2>
             {saved.length > 0 && (
-              <button onClick={downloadCsv} className={btnGhost}>Export CSV</button>
+              <button onClick={onExport} className={btnGhost}>Export CSV</button>
             )}
           </div>
 

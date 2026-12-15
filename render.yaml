@@ -1,0 +1,23 @@
+# Render Blueprint for the Invoice Desk API.
+# On render.com: New > Blueprint > pick this repository. Render reads this file
+# and asks for the values marked "sync: false".
+services:
+  - type: web
+    name: invoice-desk-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      # Optional. Without it, the built-in parser reads text and PDF invoices.
+      - key: GEMINI_API_KEY
+        sync: false
+      # Your Vercel address, e.g. https://invoice-desk.vercel.app (comma-separate several)
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: EXTRACTOR
+        value: auto
+      - key: EXTRACT_PER_HOUR
+        value: "10"

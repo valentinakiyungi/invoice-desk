@@ -9,7 +9,8 @@ export type Invoice = {
   total: number;
   currency: string;
 };
-export type Extracted = Invoice & { uncertain: string[] };
+export type Extracted = Invoice & { uncertain: string[]; engine?: "gemini" | "parser"; notice?: string };
+export type Health = { ok: boolean; gemini: boolean; extractor: string };
 export type SavedInvoice = Invoice & { id: number; status: string; created_at: number };
 
 function clientId(): string {
@@ -22,6 +23,22 @@ function clientId(): string {
   return id;
 }
 const auth = () => ({ "X-Client-Id": clientId() });
+
+export const UNREACHABLE =
+  "Can't reach the Invoice Desk server. If it was idle it may be waking up, which can take up to a minute. Please try again.";
+
+// fetch() that turns network failures into a readable message.
+async function call(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error(UNREACHABLE);
+  }
+}
+
+export async function getHealth(): Promise<Health> {
+  return parse<Health>(await call(`${BASE}/health`));
+}
 
 async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -45,16 +62,16 @@ export async function extractInvoice(file: File | null, text: string): Promise<E
   const form = new FormData();
   if (file) form.append("file", file);
   if (text.trim()) form.append("text", text);
-  return parse<Extracted>(await fetch(`${BASE}/extract`, { method: "POST", body: form, headers: auth() }));
+  return parse<Extracted>(await call(`${BASE}/extract`, { method: "POST", body: form, headers: auth() }));
 }
 
 export async function listInvoices(): Promise<SavedInvoice[]> {
-  return parse<SavedInvoice[]>(await fetch(`${BASE}/invoices`, { headers: auth() }));
+  return parse<SavedInvoice[]>(await call(`${BASE}/invoices`, { headers: auth() }));
 }
 
 export async function saveInvoice(inv: Invoice): Promise<SavedInvoice> {
   return parse<SavedInvoice>(
-    await fetch(`${BASE}/invoices`, {
+    await call(`${BASE}/invoices`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...auth() },
       body: JSON.stringify(inv),
@@ -63,11 +80,11 @@ export async function saveInvoice(inv: Invoice): Promise<SavedInvoice> {
 }
 
 export async function deleteInvoice(id: number): Promise<void> {
-  await parse(await fetch(`${BASE}/invoices/${id}`, { method: "DELETE", headers: auth() }));
+  await parse(await call(`${BASE}/invoices/${id}`, { method: "DELETE", headers: auth() }));
 }
 
 export async function downloadCsv(): Promise<void> {
-  const res = await fetch(`${BASE}/invoices/export.csv`, { headers: auth() });
+  const res = await call(`${BASE}/invoices/export.csv`, { headers: auth() });
   if (!res.ok) throw new Error(`Export failed (${res.status})`);
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");

@@ -1,13 +1,16 @@
 import json
+import os
 import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
 
-DB = Path(__file__).parent / "invoices.db"
+# Set DB_PATH to a file on a persistent disk in production (e.g. /var/data/invoices.db on Render).
+DB = Path(os.getenv("DB_PATH", str(Path(__file__).parent / "invoices.db")))
 
 
 def _conn():
+    Path(DB).parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
     return c

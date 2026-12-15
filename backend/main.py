@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 load_dotenv()
 
 import db  # noqa: E402
-from extractor import extract_invoice  # noqa: E402
+from extractor import NeedsGemini, extract_invoice, gemini_configured, mode  # noqa: E402
 from schemas import Invoice  # noqa: E402
 
 ALLOWED = [
@@ -62,7 +62,7 @@ def root():
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "gemini": gemini_configured(), "extractor": mode()}
 
 
 @app.post("/validate")
@@ -77,17 +77,21 @@ def extract(
     text: str = Form(""),
     owner: str = Depends(owner_id),
 ):
-    rate_limit(request)
     if len(text) > MAX_TEXT:
         raise HTTPException(413, "Pasted text is too long.")
     content = file.file.read(MAX_BYTES + 1) if file else None
     if content is not None and len(content) > MAX_BYTES:
         raise HTTPException(413, "File is too large (limit 8 MB).")
+    if not content and not text.strip():
+        raise HTTPException(422, "Provide a file or some invoice text.")
+    rate_limit(request)  # only real extraction attempts count toward the limit
     try:
         return extract_invoice(
             file.filename if file else "", content,
             file.content_type if file else "", text,
         )
+    except NeedsGemini as e:
+        raise HTTPException(422, str(e))
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception as e:
