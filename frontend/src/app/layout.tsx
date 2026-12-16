@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+// Self-hosted font files (bundled at build time, no requests to Google).
+import "@fontsource-variable/schibsted-grotesk";
 import "./globals.css";
 
 // Icons live in public/. On GitHub Pages the site is served from a sub-path
@@ -6,9 +8,9 @@ import "./globals.css";
 const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 export const metadata: Metadata = {
-  title: "Invoice Desk — extract, check and save invoices",
+  title: "Invoice Desk — check that every invoice adds up",
   description:
-    "Upload an invoice PDF, photo or text. Invoice Desk extracts the fields, checks that the totals add up, and lets you review and save it.",
+    "Drop in an invoice and Invoice Desk reads the vendor, date, line items and total, checks the math, and lets you fix anything before you save it.",
   icons: {
     icon: [
       { url: `${base}/favicon.ico`, sizes: "48x48" },
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }

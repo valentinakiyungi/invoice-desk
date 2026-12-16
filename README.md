@@ -18,7 +18,7 @@ Upload or paste an invoice. Invoice Desk pulls out the vendor, number, date, lin
 
 <br>
 
-<img src="docs/screenshot-review.png" alt="Reviewing an extracted invoice: the document total is $2.50 higher than the line items" width="900">
+<img src="docs/screenshot-review.png" alt="Reviewing an invoice: the tally shows the total is off by $2.50" width="900">
 
 </div>
 
@@ -46,10 +46,10 @@ Upload or paste an invoice. Invoice Desk pulls out the vendor, number, date, lin
 |---|---|
 | **Reads real invoices** | Bullet lists, aligned tables, `3 x Item @ 45.00`, dotted leaders, European numbers (`2.400,00`), currency symbols and codes (USD, EUR, GBP, UGX, KES and more), and many date formats. |
 | **Checks the math** | Line items must add up to the document's total. Quantities must be positive. Tax lines are recognised. Anything that doesn't add up is flagged with the exact difference. |
-| **Human review** | The original document sits next to editable fields. Fields that couldn't be read with confidence are outlined in amber, and the totals check updates as you type. |
+| **Human review** | The original document sits next to editable fields. Fields that couldn't be read are marked **Check**, and a live tally adds up every line as you type, ending in **=** or **≠**. |
 | **Private by default** | The published app runs entirely in your browser: invoices are read and saved on your device and never uploaded. |
 | **AI when you want it** | Connect the optional backend with a Google Gemini key to read photos, scans and unusual layouts. If Gemini is busy or out of quota, the built-in parser takes over. |
-| **Saved and exportable** | Every invoice is saved as **Accepted** or **Needs review**, and the list exports to CSV with one row per line item. |
+| **Saved and exportable** | Every invoice is saved as **Accepted** or **Needs review**. Filter and search the list, see totals per currency, undo a delete, and export to CSV with one row per line item. |
 
 <div align="center">
 <img src="docs/screenshot-saved.png" alt="Saved invoices with Accepted and Needs review status and CSV export" width="900">
@@ -58,9 +58,9 @@ Upload or paste an invoice. Invoice Desk pulls out the vendor, number, date, lin
 ## Try it
 
 1. Open **[valentinakiyungi.github.io/invoice-desk](https://valentinakiyungi.github.io/invoice-desk/)**.
-2. Click **Try the sample invoice**, then **Extract invoice**.
-3. The sample's total is deliberately $2.50 higher than its line items, so you'll see an amber **Needs review** message. Fix the total or save it for review.
-4. Upload your own invoice as pasted text, a `.txt` file or a PDF that contains text.
+2. Click **Try a sample invoice**.
+3. The sample's total is deliberately $2.50 higher than its line items, so the tally at the bottom shows **≠ Off by $2.50**. Fix the total (one click) or save it for review.
+4. Add your own invoice: drop a PDF or text file, or paste the text anywhere on the page.
 
 ## How it works
 

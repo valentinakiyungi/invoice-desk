@@ -1,27 +1,113 @@
 @import "tailwindcss";
 
+/* Invoice Desk palette: cool paper, ledger green ink, one warning amber. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  /* System fonts: nothing is downloaded at build time or in the browser. */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --paper: #f6f8f7;
+  --surface: #ffffff;
+  --ink: #13221c;
+  --muted: #5b6b64;
+  --rule: #d6ddd9;
+  --ledger: #0b6b4f;
+  --ledger-deep: #08503b;
+  --mint: #e3f1ea;
+  --amber: #b86e00;
+  --amber-wash: #fff4df;
+  --red: #b42318;
+  --red-wash: #fdeceb;
+  --tape: #fffefb;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #0f1714;
+    --surface: #16211c;
+    --ink: #e6efea;
+    --muted: #9db0a7;
+    --rule: #2a3a33;
+    --ledger: #3fb98b;
+    --ledger-deep: #2e9a72;
+    --mint: #173328;
+    --amber: #f0ad45;
+    --amber-wash: #2e2410;
+    --red: #f28b82;
+    --red-wash: #3a1916;
+    --tape: #1b2722;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-ledger: var(--ledger);
+  --color-ledger-deep: var(--ledger-deep);
+  --color-mint: var(--mint);
+  --color-amber: var(--amber);
+  --color-amber-wash: var(--amber-wash);
+  --color-red: var(--red);
+  --color-red-wash: var(--red-wash);
+  --color-tape: var(--tape);
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+
+::selection {
+  background: var(--mint);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ledger);
+  outline-offset: 2px;
+}
+
+/* The tally tape: a receipt strip with a torn bottom edge. */
+.tape {
+  background: var(--tape);
+  border: 1px solid var(--rule);
+  border-bottom: 0;
+  position: relative;
+  margin-bottom: 12px;
+}
+.tape::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: -12px;
+  height: 12px;
+  background: linear-gradient(-45deg, transparent 8px, var(--tape) 0) 0 0 / 16px 12px repeat-x,
+    linear-gradient(45deg, transparent 8px, var(--tape) 0) 0 0 / 16px 12px repeat-x;
+  filter: drop-shadow(0 1px 0 var(--rule));
+}
+.tape-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1rem;
+  align-items: baseline;
+}
+.tape-rule {
+  border-top: 1.5px dashed var(--rule);
+}
+
+/* The verdict mark prints once when it changes. */
+@keyframes stamp {
+  from { transform: scale(1.35); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.verdict {
+  animation: stamp 260ms cubic-bezier(.2, .9, .3, 1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .verdict { animation: none; }
 }
